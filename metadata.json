@@ -1,0 +1,8 @@
+{
+  "name": "Buurtsportcoach Takenlijst",
+  "description": "Overzichtelijke takenlijst en Google Tasks-koppeling voor alle datapunten van het CIOS Zuidwest-NL Profieljaar Buurtsportcoach.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
