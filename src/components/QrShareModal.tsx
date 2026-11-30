@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import {
   AlertTriangle,
   Check,
+  CheckCircle2,
   Copy,
   Download,
   ExternalLink,
@@ -21,32 +22,37 @@ interface QrShareModalProps {
 
 type ShareTarget = 'google-tasks' | 'takenlijst';
 
+export const PUBLISHED_APP_URL =
+  'https://cios-buurtsportcoach-takenlijst.vercel.app';
 const SAVED_URL_KEY = 'bsc_qr_published_url_v1';
 
+function isInternalPreviewUrl(urlStr: string): boolean {
+  try {
+    const host = new URL(urlStr).hostname;
+    return host.startsWith('ais-dev-') || host.startsWith('ais-pre-');
+  } catch {
+    return false;
+  }
+}
+
 function getDefaultBaseUrl(): string {
-  if (typeof window === 'undefined') return '';
-  const { origin, hostname, protocol, port } = window.location;
-  if (hostname.startsWith('ais-dev-')) {
+  if (typeof window === 'undefined') return PUBLISHED_APP_URL;
+  const { origin, hostname } = window.location;
+  if (
+    hostname.startsWith('ais-dev-') ||
+    hostname.startsWith('ais-pre-') ||
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1'
+  ) {
     try {
       const saved = localStorage.getItem(SAVED_URL_KEY);
-      if (saved && saved.trim()) {
+      if (saved && saved.trim() && !isInternalPreviewUrl(saved.trim())) {
         return saved.trim();
       }
     } catch {
       // Ignore storage failure
     }
-    const sharedHost = hostname.replace(/^ais-dev-/, 'ais-pre-');
-    return `${protocol}//${sharedHost}${port ? `:${port}` : ''}`;
-  }
-  return origin;
-}
-
-function getGuessedSharedOrigin(): string {
-  if (typeof window === 'undefined') return '';
-  const { origin, hostname, protocol, port } = window.location;
-  if (hostname.startsWith('ais-dev-')) {
-    const sharedHost = hostname.replace(/^ais-dev-/, 'ais-pre-');
-    return `${protocol}//${sharedHost}${port ? `:${port}` : ''}`;
+    return PUBLISHED_APP_URL;
   }
   return origin;
 }
@@ -78,51 +84,31 @@ export const QrShareModal: React.FC<QrShareModalProps> = ({ open, onClose }) => 
   const [isLargeView, setIsLargeView] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const isDevEnvironment =
-    typeof window !== 'undefined' &&
-    window.location.hostname.startsWith('ais-dev-');
-
   const fullUrl = useMemo(
     () => buildTargetUrl(baseUrl, target),
     [baseUrl, target]
   );
 
-  const isPointingToDevHost = useMemo(() => {
-    try {
-      if (!fullUrl) return false;
-      return new URL(fullUrl).hostname.startsWith('ais-dev-');
-    } catch {
-      return false;
-    }
-  }, [fullUrl]);
-
-  const isUsingAutoPreviewHost = useMemo(() => {
-    try {
-      if (!fullUrl || !isDevEnvironment) return false;
-      return new URL(fullUrl).hostname.startsWith('ais-pre-');
-    } catch {
-      return false;
-    }
-  }, [fullUrl, isDevEnvironment]);
+  const isPointingToInternalPreview = useMemo(
+    () => (fullUrl ? isInternalPreviewUrl(fullUrl) : false),
+    [fullUrl]
+  );
 
   const handleUrlChange = (val: string) => {
     setBaseUrl(val);
-    if (isDevEnvironment) {
-      try {
-        if (val.trim()) {
-          localStorage.setItem(SAVED_URL_KEY, val.trim());
-        } else {
-          localStorage.removeItem(SAVED_URL_KEY);
-        }
-      } catch {
-        // Ignore storage error
+    try {
+      if (val.trim()) {
+        localStorage.setItem(SAVED_URL_KEY, val.trim());
+      } else {
+        localStorage.removeItem(SAVED_URL_KEY);
       }
+    } catch {
+      // Ignore storage error
     }
   };
 
   const handleResetUrl = () => {
-    const resetVal = getGuessedSharedOrigin();
-    setBaseUrl(resetVal);
+    setBaseUrl(PUBLISHED_APP_URL);
     try {
       localStorage.removeItem(SAVED_URL_KEY);
     } catch {
@@ -202,11 +188,11 @@ export const QrShareModal: React.FC<QrShareModalProps> = ({ open, onClose }) => 
       ctx.fillText('CIOS Zuidwest-NL · Buurtsportcoach', card.width / 2, 66);
 
       ctx.fillStyle = '#E0F2FE';
-      ctx.font = '22px sans-serif';
+      ctx.font = '21px sans-serif';
       ctx.fillText(
         target === 'google-tasks'
-          ? 'Scan om de takenlijst uit te rollen in Google Tasks'
-          : 'Scan om je persoonlijke datapunten-takenlijst te openen',
+          ? 'Scan voor je eigen takenlijst of Google Tasks-koppeling'
+          : 'Scan voor je eigen persoonlijke datapunten-takenlijst',
         card.width / 2,
         112
       );
@@ -216,7 +202,7 @@ export const QrShareModal: React.FC<QrShareModalProps> = ({ open, onClose }) => 
       ctx.fillStyle = '#0B243D';
       ctx.font = 'bold 20px sans-serif';
       ctx.fillText(
-        'Open met je camera en log in met je eigen Google-account',
+        'Werk zelfstandig op de site of log in met je eigen Google-account',
         card.width / 2,
         880
       );
@@ -267,7 +253,7 @@ export const QrShareModal: React.FC<QrShareModalProps> = ({ open, onClose }) => 
                 QR-code voor studenten
               </h2>
               <p className="text-xs text-sky-100">
-                Scan om de takenlijst direct in Google Tasks uit te rollen
+                Iedere student werkt los van anderen op de site of via Google Tasks
               </p>
             </div>
           </div>
@@ -307,42 +293,31 @@ export const QrShareModal: React.FC<QrShareModalProps> = ({ open, onClose }) => 
 
         {/* Body */}
         <div className="space-y-4 overflow-y-auto px-6 py-5">
-          {/* Warning when running inside private dev editor */}
-          {(isPointingToDevHost || isUsingAutoPreviewHost) && (
+          {/* Link Status Banner */}
+          {isPointingToInternalPreview ? (
             <div className="rounded-lg border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950">
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
                 <div className="space-y-1 leading-relaxed">
-                  {isPointingToDevHost ? (
-                    <>
-                      <p className="font-semibold">
-                        Let op: deze link werkt alleen voor jouw eigen docent-account
-                      </p>
-                      <p>
-                        Studenten kunnen een <code className="font-mono">ais-dev-</code>{' '}
-                        link niet openen. Klik in AI Studio op{' '}
-                        <strong>Publish</strong> of <strong>Share app</strong> en
-                        plak de echte publieke URL hieronder (of open de QR-code
-                        vanuit die gepubliceerde link).
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <p className="font-semibold">
-                        Controleer eerst of de app al gedeeld of gepubliceerd is
-                      </p>
-                      <p>
-                        De automatische <code className="font-mono">ais-pre-</code>{' '}
-                        link geeft een <strong>404-fout</strong> totdat je in AI
-                        Studio op <strong>Share</strong> klikt. Heb je op{' '}
-                        <strong>Publish</strong> geklikt (Cloud Run URL)? Plak
-                        dan jouw definitieve{' '}
-                        <code className="font-mono">.run.app</code>-link
-                        hieronder.
-                      </p>
-                    </>
-                  )}
+                  <p className="font-semibold">
+                    Let op: dit is een interne AI Studio-link
+                  </p>
+                  <p>
+                    Gebruik bij voorkeur de gepubliceerde studentenlink{' '}
+                    <code className="font-mono">{PUBLISHED_APP_URL}</code>{' '}
+                    (klik op <strong>Herstel standaard</strong> hieronder).
+                  </p>
                 </div>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50/80 px-3.5 py-2.5 text-xs text-emerald-950">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>
+                  Publieke studentenlink actief · Iedere student houdt zijn
+                  eigen voortgang, alarmen en Google Tasks gescheiden.
+                </span>
               </div>
             </div>
           )}
@@ -359,7 +334,7 @@ export const QrShareModal: React.FC<QrShareModalProps> = ({ open, onClose }) => 
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Direct naar Google Tasks uitrollen
+                Start bij Google Tasks-koppeling
               </button>
               <button
                 type="button"
@@ -370,7 +345,7 @@ export const QrShareModal: React.FC<QrShareModalProps> = ({ open, onClose }) => 
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Openen op takenlijst
+                Start op de takenlijst (site)
               </button>
             </div>
           </div>
@@ -381,7 +356,7 @@ export const QrShareModal: React.FC<QrShareModalProps> = ({ open, onClose }) => 
               <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-xs">
                 <img
                   src={qrDataUrl}
-                  alt="QR-code om de Buurtsportcoach takenlijst te openen en uit te rollen in Google Tasks"
+                  alt="QR-code om de Buurtsportcoach takenlijst te openen op de site of te koppelen met Google Tasks"
                   className={isLargeView ? 'h-80 w-80' : 'h-60 w-60'}
                 />
               </div>
@@ -396,13 +371,13 @@ export const QrShareModal: React.FC<QrShareModalProps> = ({ open, onClose }) => 
 
             <p className="mt-4 text-sm font-semibold text-[#0B243D]">
               {target === 'google-tasks'
-                ? 'Scan om direct uit te rollen naar Google Tasks'
-                : 'Scan om je persoonlijke takenlijst te openen'}
+                ? 'Scan om Google Tasks te koppelen (of kies bovenin Takenlijst)'
+                : 'Scan om je eigen takenlijst op de site te openen'}
             </p>
             <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-600">
               {target === 'google-tasks'
-                ? 'Studenten openen direct het Google Tasks-scherm, loggen in met hun eigen Google-account en rollen alle 14 datapunten in één klik uit.'
-                : 'Studenten openen direct het overzicht met alle 14 datapunten, toetsinstructies, rubrics en alarmen.'}
+                ? 'Studenten komen direct op het Google Tasks-scherm om hun eigen account te koppelen en de 14 datapunten uit te rollen, of kunnen via het menu direct op de site zelf werken.'
+                : 'Studenten openen direct het overzicht met alle 14 datapunten, instructies en eigen alarmen op hun eigen apparaat, met bovenin de knop naar Google Tasks.'}
             </p>
           </div>
 
@@ -415,7 +390,7 @@ export const QrShareModal: React.FC<QrShareModalProps> = ({ open, onClose }) => 
               >
                 Publieke app-link achter de QR-code
               </label>
-              {isDevEnvironment && (
+              {baseUrl !== PUBLISHED_APP_URL && (
                 <button
                   type="button"
                   onClick={handleResetUrl}
@@ -432,7 +407,7 @@ export const QrShareModal: React.FC<QrShareModalProps> = ({ open, onClose }) => 
                 type="url"
                 value={baseUrl}
                 onChange={(e) => handleUrlChange(e.target.value)}
-                placeholder="https://jouw-gepubliceerde-app.run.app"
+                placeholder={PUBLISHED_APP_URL}
                 className="min-w-[200px] flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-800 focus:border-[#125E84] focus:outline-none"
               />
               <button

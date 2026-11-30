@@ -49,6 +49,7 @@ interface GoogleTasksPanelProps {
   ) => void;
   datapunten: DatapuntTask[];
   onOpenQrModal?: () => void;
+  onGoToChecklist?: () => void;
 }
 
 export const GoogleTasksPanel: React.FC<GoogleTasksPanelProps> = ({
@@ -74,6 +75,7 @@ export const GoogleTasksPanel: React.FC<GoogleTasksPanelProps> = ({
   onRequestCreateCustomTask,
   datapunten,
   onOpenQrModal,
+  onGoToChecklist,
 }) => {
   const [includeSubtasks, setIncludeSubtasks] = useState(true);
   const [customTitle, setCustomTitle] = useState('');
@@ -151,6 +153,21 @@ export const GoogleTasksPanel: React.FC<GoogleTasksPanelProps> = ({
               Pop-up geblokkeerd? Login via omleiding
             </button>
           </div>
+
+          {onGoToChecklist && (
+            <div className="border-t border-white/15 pt-4 text-xs text-sky-100/90">
+              Liever zonder Google-login werken?{' '}
+              <button
+                type="button"
+                onClick={onGoToChecklist}
+                className="font-semibold text-white underline underline-offset-2 hover:text-sky-200"
+              >
+                Open jouw persoonlijke takenlijst direct op de site
+              </button>{' '}
+              (voortgang, eigen taken en alarmen worden los van anderen op jouw
+              apparaat opgeslagen).
+            </div>
+          )}
         </div>
       </div>
     );

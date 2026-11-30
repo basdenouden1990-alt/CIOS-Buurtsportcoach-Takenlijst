@@ -2046,6 +2046,7 @@ export default function App() {
             onRequestCreateCustomTask={handleRequestCreateCustomGoogleTask}
             datapunten={DATAPUNTEN_TASKS}
             onOpenQrModal={() => setIsQrModalOpen(true)}
+            onGoToChecklist={() => setActiveTab('takenlijst')}
           />
         )}
       </main>
